@@ -1224,7 +1224,7 @@ a.ap-dt-nm:hover{text-decoration:underline;color:#2563EB;}
     <div style="text-align:center;margin-top:12px;"><a href="#" onclick="esqueciSenha();return false;" style="font-size:12px;color:#93C5FD;text-decoration:underline;">Esqueci minha senha</a></div>
     <div class="login-err" id="login-err"></div>
     <div style="text-align:center;margin-top:8px;"><a href="#" onclick="testarConexao();return false;" style="font-size:12px;color:#93C5FD;text-decoration:underline;">Testar conexão</a></div>
-    <div class="login-version">ChoppMaster ERP v5.14 · 04/12</div>
+    <div class="login-version">ChoppMaster ERP v5.16 · 09/12</div>
   </div>
 </div>
 
@@ -1322,6 +1322,16 @@ a.ap-dt-nm:hover{text-decoration:underline;color:#2563EB;}
               <input id="ped-desc" type="text" placeholder="0,00" oninput="setTimeout(calcTot,0)" style="border:1px solid #d8c8a8;border-radius:8px;padding:6px 10px;font-size:13px;background:#fffdf8;width:110px;text-align:right;">
               <span id="pdsc" style="color:#166534;font-weight:700;min-width:60px;text-align:right;">R$ 0,00</span>
             </div>
+          </div>
+          <div style="margin-top:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+              <div style="font-size:13px;color:#1e40af;font-weight:600;">🚚 Taxa de entrega / acréscimo (R$):</div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <input id="ped-taxa" type="text" placeholder="0,00" oninput="setTimeout(calcTot,0)" style="border:1px solid #d8c8a8;border-radius:8px;padding:6px 10px;font-size:13px;background:#fffdf8;width:110px;text-align:right;">
+                <span id="ptxa" style="color:#1e40af;font-weight:700;min-width:60px;text-align:right;white-space:nowrap;">R$ 0,00</span>
+              </div>
+            </div>
+            <input id="ped-taxa-desc" type="text" maxlength="60" placeholder="Descrição (ex.: Taxa de entrega, Frete, Montagem)" style="margin-top:6px;width:100%;box-sizing:border-box;border:1px solid #d8c8a8;border-radius:8px;padding:6px 10px;font-size:12.5px;background:#fffdf8;">
           </div>
           <div id="pjur-l" style="display:none;justify-content:space-between;font-size:13px;color:#92400e;margin-top:8px;"><span>💳 Juros do parcelamento (<span id="pjur-n"></span>):</span><span id="pjur" style="font-weight:700;">R$ 0,00</span></div>
           <div style="display:flex;justify-content:space-between;font-size:17px;font-weight:800;color:var(--dk);border-top:1px solid #e8d8b0;padding-top:8px;margin-top:8px;"><span>TOTAL:</span><span id="ptot">R$ 0,00</span></div>
@@ -1564,7 +1574,7 @@ function maskCPFCNPJ(el){
   });
 }
 function initMasks(){
-  ['ped-sig','ped-desc'].forEach(function(id){var el=document.getElementById(id);if(el)maskMoney(el);});
+  ['ped-sig','ped-desc','ped-taxa'].forEach(function(id){var el=document.getElementById(id);if(el)maskMoney(el);});
   var ph=document.getElementById('ctel');if(ph)maskPhone(ph);
   var dc=document.getElementById('cdoc');if(dc)maskCPFCNPJ(dc);
   // Aplicar no campo lnc-val quando existir
@@ -1651,6 +1661,7 @@ function openM(id){
     if(id==='mpd'){
       var ps=document.getElementById('ped-sig');if(ps)applyMoneyMask(ps);
       var pd=document.getElementById('ped-desc');if(pd)applyMoneyMask(pd);
+      var ptx=document.getElementById('ped-taxa');if(ptx)applyMoneyMask(ptx);
       var pc=document.getElementById('ped-cli');
       if(pc&&!pc._cliListener){
         pc._cliListener=true;
@@ -1715,7 +1726,7 @@ function renderDash(){
   var rec=DB.pedidos.flatMap(function(p){return p.pagamentos||[];}).filter(function(pg){return pg.data&&pg.data.startsWith(mes);}).reduce(function(s,pg){return s+(pg.valor||0);},0)
     +DB.lancamentos.filter(function(l){return (l.tipo==='entrada'||l.tipo==='receber')&&l.pago&&l.dataPagto&&l.dataPagto.startsWith(mes);}).reduce(function(s,l){return s+(l.valor||0);},0);
   var camp={};
-  DB.pedidos.filter(function(p){var s=getStatus(p);return s!=='cancelado'&&s!=='devolvido';}).forEach(function(p){(p.itens||[]).filter(function(i){return i.tipo==='maquina';}).forEach(function(i){camp[i.refId]=1;});});
+  DB.pedidos.filter(function(p){var s=getStatus(p);return s!=='cancelado'&&s!=='devolvido'&&!p.retiradoEm;}).forEach(function(p){(p.itens||[]).filter(function(i){return i.tipo==='maquina';}).forEach(function(i){camp[i.refId]=1;});});
   (document.getElementById('ds-r')||{textContent:''}).textContent=R$(aR);(document.getElementById('ds-p')||{textContent:''}).textContent=R$(aP);
   (document.getElementById('ds-rec')||{textContent:''}).textContent=R$(rec);(document.getElementById('ds-ml')||{textContent:''}).textContent=mesBr();
   (document.getElementById('ds-c')||{textContent:''}).textContent=Object.keys(camp).length;(document.getElementById('ds-ct')||{textContent:''}).textContent='de '+DB.maquinas.length+' total';
@@ -1731,7 +1742,7 @@ function renderAlertas(){
   // Alertas automáticos do sistema
   var autoAl=[];
   DB.produtos.filter(function(p){return p.min>0&&p.estoque<=(p.min||0);}).forEach(function(p){autoAl.push({id:'_est_'+p.id,tipo:'estoque',msg:'Estoque baixo: '+escHtml(p.nome||'')+' ('+p.estoque+' '+(p.un||'un')+')',cor:'#991b1b',auto:true});});
-  DB.pedidos.filter(function(p){return p.devolucao&&p.devolucao<hj()&&(p.itens||[]).some(function(i){return i.tipo==='maquina';})&&getStatus(p)!=='cancelado'&&getStatus(p)!=='devolvido';}).forEach(function(p){var c=DB.clientes.find(function(x){return x.id===p.clienteId;});autoAl.push({id:'_dev_'+p.id,tipo:'devolucao',msg:'Devolução atrasada: '+(c?c.nome:'—')+' desde '+dBr(p.devolucao),cor:'#92400e',auto:true});});
+  DB.pedidos.filter(function(p){return p.devolucao&&p.devolucao<hj()&&(p.itens||[]).some(function(i){return i.tipo==='maquina';})&&getStatus(p)!=='cancelado'&&getStatus(p)!=='devolvido'&&!p.retiradoEm;}).forEach(function(p){var c=DB.clientes.find(function(x){return x.id===p.clienteId;});autoAl.push({id:'_dev_'+p.id,tipo:'devolucao',msg:'Devolução atrasada: '+(c?c.nome:'—')+' desde '+dBr(p.devolucao),cor:'#92400e',auto:true});});
   var e3=new Date();e3.setDate(e3.getDate()+3);var e3s=e3.toISOString().slice(0,10);
   DB.pedidos.filter(function(p){return p.vencSaldo&&p.vencSaldo<=e3s&&getStatus(p)!=='pago'&&getStatus(p)!=='cancelado';}).forEach(function(p){var c=DB.clientes.find(function(x){return x.id===p.clienteId;});autoAl.push({id:'_vc_'+p.id,tipo:'vencimento',msg:'Vencimento próximo: '+(c?c.nome:'—')+' — '+dBr(p.vencSaldo)+' — '+R$(getSaldo(p)),cor:'#854d0e',auto:true});});
   
@@ -1825,7 +1836,7 @@ function abrirPed(id){
   document.getElementById('ped-id').value=id||'';
   document.getElementById('ped-dt').value=hj();
   ['ped-ent','ped-hora','ped-dev','ped-loc','ped-venc','ped-obs'].forEach(function(f){document.getElementById(f).value='';});
-  setMoney('ped-sig',0);setMoney('ped-desc',0);
+  setMoney('ped-sig',0);setMoney('ped-desc',0);setMoney('ped-taxa',0);var _td=document.getElementById('ped-taxa-desc');if(_td)_td.value='';
   document.getElementById('ped-pgto').value='a_combinar';
   document.getElementById('ped-modelo').value=modeloPadrao();
   var sel=document.getElementById('ped-cli');
@@ -1845,7 +1856,7 @@ function abrirPed(id){
       document.getElementById('ped-venc').value=p.vencSaldo||'';
       document.getElementById('ped-obs').value=p.obs||'';
       document.getElementById('ped-modelo').value=p.modelo||modeloPadrao();
-      setMoney('ped-desc',p.desconto||0);
+      setMoney('ped-desc',p.desconto||0);setMoney('ped-taxa',p.taxa||0);var _td2=document.getElementById('ped-taxa-desc');if(_td2)_td2.value=p.taxaDesc||'';
       _itens=JSON.parse(JSON.stringify(p.itens||[]));
     }
   } else {
@@ -1924,8 +1935,9 @@ function calcTot(){
   var sP=0,sM=0;
   _itens.forEach(function(it){var v=(it.qty||1)*(it.preco||0);if(it.tipo==='produto')sP+=v;else sM+=v;});
   var sub=sP+sM;
-  var desc=getRaw('ped-desc')||0;
-  var tot=Math.max(0,sub-desc);
+  var desc=getRaw('ped-desc')||0,taxa=getRaw('ped-taxa')||0;
+  var tot=Math.max(0,sub-desc+taxa);
+  var _tx=document.getElementById('ptxa');if(_tx)_tx.textContent=taxa>0?'+ '+R$(taxa):'R$ 0,00';
   document.getElementById('psp').textContent=R$(sP);document.getElementById('psm').textContent=R$(sM);
   document.getElementById('psub').textContent=R$(sub);
   document.getElementById('pdsc').textContent=desc>0?'- '+R$(desc):'R$ 0,00';
@@ -1937,8 +1949,8 @@ function salvarPed(imp){
   if(!cId||cId==='_novo'){toast('Selecione um cliente','err');return;}
   if(!_itens.length){toast('Adicione ao menos um item','err');return;}
   var sub=_itens.reduce(function(s,it){return s+(it.qty||1)*(it.preco||0);},0);
-  var desc=getRaw('ped-desc')||0;
-  var tot=Math.max(0,sub-desc);
+  var desc=getRaw('ped-desc')||0,taxa=getRaw('ped-taxa')||0,taxaDesc=String((document.getElementById('ped-taxa-desc')||{}).value||'').trim().slice(0,60);
+  var tot=Math.max(0,sub-desc+taxa);
   var _pc=parcDoModal(tot);tot=Math.round((tot+_pc.juros)*100)/100;
   var sig=getRaw('ped-sig')||0;
   var isEd=!!_editId;var ped;
@@ -1959,6 +1971,7 @@ function salvarPed(imp){
     ped.modelo=document.getElementById('ped-modelo').value;ped.parcelas=_pc.n;ped.juros=_pc.juros;
     DB.pedidos.unshift(ped);
   }
+  ped.taxa=taxa;ped.taxaDesc=taxa>0?(taxaDesc||'Taxa de entrega'):'';
   ped.status=getStatus(ped);if(ped.webId&&_distId){webSyncPedido(ped).catch(function(){});}
   saveDB();closeM('mpd');toast(isEd?'Pedido atualizado!':'Pedido #'+ped.num+' criado!','ok');
   renderPeds();if(imp)setTimeout(function(){imprimirPed(ped.id);},300);
@@ -2182,7 +2195,7 @@ function salvaM(){
 function exclM(id){if(!confirm('Excluir máquina?'))return;DB.maquinas=DB.maquinas.filter(function(x){return x.id!==id;});saveDB();renderMaqs();}
 function renderMaqs(){
   var camp={};
-  DB.pedidos.filter(function(p){var s=getStatus(p);return s!=='cancelado'&&s!=='devolvido';}).forEach(function(p){(p.itens||[]).filter(function(i){return i.tipo==='maquina';}).forEach(function(i){camp[i.refId]=camp[i.refId]||[];camp[i.refId].push(p);});});
+  DB.pedidos.filter(function(p){var s=getStatus(p);return s!=='cancelado'&&s!=='devolvido'&&!p.retiradoEm;}).forEach(function(p){(p.itens||[]).filter(function(i){return i.tipo==='maquina';}).forEach(function(i){camp[i.refId]=camp[i.refId]||[];camp[i.refId].push(p);});});
   var el=document.getElementById('lmaq');
   if(!DB.maquinas.length){el.innerHTML='<div style="padding:40px;text-align:center;color:#9a8060;">Nenhuma máquina. <button class="btn bp bsm" onclick="abrirMaq()">+ Adicionar</button></div>';return;}
   el.innerHTML='<div style="overflow-x:auto;"><table class="tbl"><thead><tr><th>Máquina</th><th>Série</th><th>Diária</th><th>Evento</th><th>Status</th><th>Onde está</th><th>Ações</th></tr></thead><tbody>'
@@ -2294,6 +2307,8 @@ function renderConfig(){
   h+='<input type="text" id="cfg-email" value="'+escHtml(cfg.email||"")+'" placeholder="contato@empresa.com"></div>';
   h+='<div class="fi"><label>&#128241; Chave PIX</label>';
   h+='<input type="text" id="cfg-pix" value="'+escHtml(cfg.pix||"")+'" placeholder="CPF, CNPJ, e-mail ou chave aleat&oacute;ria"></div></div>';
+  h+='<div class="fg"><div class="fi"><label>&#128100; Favorecido do PIX (nome)</label><input type="text" id="cfg-pixnome" value="'+escHtml(cfg.pixNome||"")+'" placeholder="Nome que aparece no PIX"></div>';
+  h+='<div class="fi"><label>&#127974; Banco do PIX</label><input type="text" id="cfg-pixbanco" value="'+escHtml(cfg.pixBanco||"")+'" placeholder="Ex.: Nubank, Caixa, Sicoob"></div></div>';
   h+='<div class="fi"><label>Endere&ccedil;o Completo</label>';
   h+='<input type="text" id="cfg-end" value="'+escHtml(cfg.end||"")+'" placeholder="Rua, n&uacute;mero, bairro, cidade - UF"></div>';
   h+='</div></div>';
@@ -2353,7 +2368,7 @@ function salvaConfig(){
   DB.config.cnpj=gv("cfg-cnpj");
   DB.config.email=gv("cfg-email");
   DB.config.end=gv("cfg-end");
-  DB.config.pix=gv("cfg-pix");
+  DB.config.pix=gv("cfg-pix");DB.config.pixNome=gv("cfg-pixnome");DB.config.pixBanco=gv("cfg-pixbanco");
   DB.config.fbPid=gv("cfg-fb-pid");
   DB.config.fbKey=gv("cfg-fb-key");
   DB.config.termoVenda=gv("cfg-tv");
@@ -5048,7 +5063,8 @@ function htmlPedSimples(p){
   +'<tr><td style="padding:1px 4px;"><b>'+E(p.num||'')+'/1-1</b></td><td><b>'+dBr(venc)+'</b></td><td style="text-align:right;"><b>'+n2(sl>0?sl:p.total)+'</b></td><td></td></tr></table>'
   +hr+'<table style="width:100%;border-collapse:collapse;font-size:10.5px;"><thead><tr><th style="'+th+'width:52px;">Código</th><th style="'+th+'">Descrição</th><th style="'+th+'width:44px;">Unid.</th><th style="'+th+'width:44px;text-align:right;">Qtde.</th><th style="'+th+'width:78px;text-align:right;">Vlr. unit.</th><th style="'+th+'width:84px;text-align:right;">Vlr. total</th></tr></thead><tbody>'+rows+'</tbody></table>'
   +hr+'<div style="display:flex;justify-content:space-between;font-weight:700;"><span>'+itens.length+' itens</span><span>Total unid.:'+qtdT+'</span><span>'+n2(sub)+'</span></div>'
-  +'<div style="text-align:right;">Desconto: '+n2(p.desconto||0)+(p.juros?' &nbsp; Juros parcelamento: '+n2(p.juros):'')+'</div>'
+  +'<div style="text-align:right;">Desconto: '+n2(p.desconto||0)+(p.taxa?' &nbsp; '+escHtml(p.taxaDesc||'Taxa de entrega')+': '+n2(p.taxa):'')+(p.juros?' &nbsp; Juros parcelamento: '+n2(p.juros):'')+'</div>'
+  +(pixInfo().chave?'<div style="margin-top:6px;border:1px dashed #333;padding:4px 8px;overflow-wrap:anywhere;"><b>PIX:</b> '+escHtml(pixInfo().chave)+(pixInfo().nome?' &nbsp; Favorecido: '+escHtml(pixInfo().nome):'')+(pixInfo().banco?' &nbsp; Banco: '+escHtml(pixInfo().banco):'')+'</div>':'')
   +'<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:22px;gap:12px;">'
   +'<span style="font-size:9px;">ChoppMaster</span>'
   +'<div style="text-align:center;flex:1;"><div style="border-top:1px dashed #333;margin:0 10px;"></div>Ass. vendedor</div>'
@@ -5099,10 +5115,10 @@ function htmlPedTermos(p,sel){
   +'<div style="display:flex;justify-content:space-between;font-size:8.5px;margin-top:3px;"><span>Total</span><b>'+fm(p.total)+'</b></div>'
   +'<div style="display:flex;justify-content:space-between;font-size:8.5px;"><span>Recebido</span><b style="color:#059669;">'+fm(pgT)+'</b></div>'
   +'<div style="display:flex;justify-content:space-between;font-size:9.5px;"><span>Saldo</span><b style="color:'+(sl>0?'#dc2626':'#059669')+';">'+fm(sl)+'</b></div>'
-  +(cfg.pix&&sl>0?'<div style="font-size:8px;margin-top:2px;color:#065f46;"><b>PIX:</b> '+E(cfg.pix)+'</div>':'')+'</div></div>'
+  +(cfg.pix?'<div style="font-size:8.5px;margin-top:3px;padding-top:3px;border-top:1px dashed #6ee7b7;color:#065f46;overflow-wrap:anywhere;"><b>PIX:</b> '+E(cfg.pix)+(pixInfo().nome?'<br>Favorecido: '+E(pixInfo().nome):'')+(pixInfo().banco?' · Banco: '+E(pixInfo().banco):'')+'</div>':'')+'</div></div>'
   /* itens */
   +'<table style="width:100%;border-collapse:collapse;font-size:8.5px;margin-bottom:4px;"><thead><tr style="background:#0f2044;color:#fff;"><th style="padding:4px 6px;text-align:left;font-size:7.5px;">ITEM</th><th style="padding:4px 6px;font-size:7.5px;width:36px;">QTD</th><th style="padding:4px 6px;text-align:right;font-size:7.5px;width:70px;">UNITÁRIO</th><th style="padding:4px 6px;text-align:right;font-size:7.5px;width:76px;">TOTAL</th></tr></thead><tbody>'+itH+'</tbody></table>'
-  +'<div style="display:flex;justify-content:flex-end;gap:14px;font-size:8.5px;margin-bottom:5px;">'+(p.juros?'<span style="color:#92400e;">Juros do parcelamento + '+fm(p.juros)+'</span>':'')+(p.desconto?'<span>Subtotal '+fm(sub)+'</span><span style="color:#059669;">Desconto − '+fm(p.desconto)+'</span>':'')+'<span style="font-size:12px;font-weight:900;color:#0f2044;">TOTAL '+fm(p.total)+'</span></div>'
+  +'<div style="display:flex;justify-content:flex-end;gap:14px;font-size:8.5px;margin-bottom:5px;">'+(p.juros?'<span style="color:#92400e;">Juros do parcelamento + '+fm(p.juros)+'</span>':'')+(p.desconto||p.taxa?'<span>Subtotal '+fm(sub)+'</span>':'')+(p.desconto?'<span style="color:#059669;">Desconto − '+fm(p.desconto)+'</span>':'')+(p.taxa?'<span style="color:#1e40af;">'+E(p.taxaDesc||'Taxa de entrega')+' + '+fm(p.taxa)+'</span>':'')+'<span style="font-size:12px;font-weight:900;color:#0f2044;">TOTAL '+fm(p.total)+'</span></div>'
   +(p.obs?'<div style="background:#fffbeb;border-left:3px solid #f59e0b;padding:4px 8px;margin-bottom:5px;font-size:8.5px;"><b>Obs.:</b> '+E(p.obs)+'</div>':'')
   /* termos lado a lado */
   +(nT?'<div style="display:flex;gap:6px;margin-bottom:6px;align-items:flex-start;">'+(sel.venda?clausulas(tm.venda,'Termo de responsabilidade — venda (chopp)','#475569','#f8fafc','#e2e8f0'):'')+(sel.loc?clausulas(tm.loc,'Cláusulas de locação — máquinas','#92400e','#fffbeb','#fde68a'):'')+'</div>':'')
@@ -5211,7 +5227,8 @@ function _resumoPed(p){
   var cfg=DB.config||{},c=DB.clientes.find(function(x){return x.id===p.clienteId;})||{},sl=getSaldo(p);
   return '🍺 *'+(cfg.empresa||'ChoppMaster')+'* — Pedido nº '+p.num+'\n\nCliente: '+(c.nome||'')+'\n📍 Entrega: '+(p.local||'a combinar')+'\n📅 '+(p.entrega?dBr(p.entrega):'Data a combinar')+(p.horaEntrega?' às '+p.horaEntrega:'')+'\n\n'
    +(p.itens||[]).map(function(i){return '• '+i.qty+'× '+_nomeItem(i)+' — '+R$((i.qty||0)*(i.preco||0));}).join('\n')
-   +'\n\n*Total: '+R$(p.total)+'*'+(sl>0&&sl<p.total?'\nSaldo a pagar: '+R$(sl):'')+'\nPagamento: '+pgtoTexto(p)+(cfg.pix&&sl>0?'\nPIX: '+cfg.pix:'');
+   +(p.desconto?'\n🏷 Desconto: − '+R$(p.desconto):'')+(p.taxa?'\n🚚 '+(p.taxaDesc||'Taxa de entrega')+': + '+R$(p.taxa):'')
+   +'\n\n*Total: '+R$(p.total)+'*'+(sl>0&&sl<p.total?'\nSaldo a pagar: '+R$(sl):'')+'\nPagamento: '+pgtoTexto(p)+pixTexto();
 }
 function enviarPedWhats(id){
   var p=DB.pedidos.find(function(x){return x.id===id;});if(!p)return;var c=DB.clientes.find(function(x){return x.id===p.clienteId;})||{};
@@ -5739,7 +5756,7 @@ function pgtoTexto(p){var t=pgtoNome(p.pgto);if(p.pgto==='cartao_credito'&&(p.pa
 function parcAtualizar(){
   var pg=document.getElementById('ped-pgto'),w=document.getElementById('ped-parc-wrap'),s=document.getElementById('ped-parc');if(!pg||!w||!s)return;
   var cred=pg.value==='cartao_credito';w.style.display=cred?'':'none';
-  var sub=(_itens||[]).reduce(function(a,it){return a+(it.qty||1)*(it.preco||0);},0),base=Math.max(0,sub-(getRaw('ped-desc')||0));
+  var sub=(_itens||[]).reduce(function(a,it){return a+(it.qty||1)*(it.preco||0);},0),base=Math.max(0,sub-(getRaw('ped-desc')||0)+(getRaw('ped-taxa')||0));
   var cur=parseInt(s.value||s.getAttribute('data-n')||'1',10)||1,ops=parcOpcoes(base,parcCfg());if(cur>ops.length)cur=ops.length;
   s.innerHTML='';ops.forEach(function(o){var op=document.createElement('option');op.value=o.n;op.textContent=parcRotulo(o);if(o.n===cur)op.selected=true;s.appendChild(op);});
   var o=cred?ops[cur-1]:null,lj=document.getElementById('pjur-l');
@@ -5899,9 +5916,11 @@ function pedDetalheHtml(p,painel){
    +'<div class="ap-dt-ln"><span>💳</span><div><div class="ap-mut">Pagamento</div><b>'+E(pgtoTexto(p))+'</b>'+(p.vencSaldo&&sl>0?'<div class="ap-mut">Saldo vence em '+dBr(p.vencSaldo)+'</div>':'')+'</div></div></div>'
    +'<div class="ap-dt-it">'+(p.itens||[]).map(function(it){return '<div class="ap-row"><span>'+(it.tipo==='maquina'?'🔧':'🍺')+' '+E(it.qty)+'× '+E(_nomeItem(it))+'</span><div class="ap-sp"></div><b>'+R$((it.qty||0)*(it.preco||0))+'</b></div>';}).join('')
    +(p.desconto?'<div class="ap-row ap-mut"><span>Desconto</span><div class="ap-sp"></div><span>− '+R$(p.desconto)+'</span></div>':'')
+   +(p.taxa?'<div class="ap-row ap-mut"><span>'+E(p.taxaDesc||'Taxa de entrega')+'</span><div class="ap-sp"></div><span>+ '+R$(p.taxa)+'</span></div>':'')
    +'<div class="ap-row ap-dt-tot"><b>Total</b><div class="ap-sp"></div><b>'+R$(p.total)+'</b></div>'
    +(pgT>0?'<div class="ap-row" style="color:#166534;font-weight:700;"><span>Recebido</span><div class="ap-sp"></div><span>'+R$(pgT)+'</span></div>':'')
    +(sl>0&&st!=='cancelado'?'<div class="ap-row" style="color:#DC2626;font-weight:800;"><span>Falta pagar</span><div class="ap-sp"></div><span>'+R$(sl)+'</span></div>':'')+'</div>'
+   +_recolhHtml(p,st)+_finalHtml(p)+_pixHtml(p,st)
    +(p.obs?'<div class="ap-obs"><b>Obs.:</b> '+E(p.obs)+'</div>':'')
    +(p.aprov?'<div class="ap-ok">✅ Assinado por '+E(p.aprov.nome||'')+' em '+E(new Date(p.aprov.em).toLocaleString('pt-BR'))+(p.aprov.assinatura?'<br><img src="'+E(p.aprov.assinatura)+'" style="height:54px;background:#fff;border-radius:6px;margin-top:4px;">':'')+'</div>':(p.aprovToken?'<div class="ap-esp">⏳ Enviado para assinatura — aguardando o cliente.</div>':''));
   var sec='<div class="ap-grid4">'+_gb('✏️','Editar','',(painel?'':'closeM(\'mdt-mo\');')+'abrirPed(\''+id+'\')')+_gb('📄','PDF','az','escolherImpressao(\''+id+'\')')+_gb('✍️','Assinatura','wa','enviarPedWhats(\''+id+'\')')+_gb('⋯','Mais','','pedMenu(\''+id+'\')')+'</div>';
@@ -5933,7 +5952,7 @@ function pedMenu(id){
   if(st!=='cancelado')it('✍️','Assinatura','wa',function(){enviarPedWhats(id);});
   if(sl>0&&st!=='cancelado'){it('💰','Receber','vd',function(){closeM('mdt-mo');abrirRec(id);});it('💬','Cobrar','am',function(){cobrarPed(id);});}
   if(st!=='cancelado')it('📍','Rastreio','az',function(){abrirAcompanhamento(id);});
-  if(hM&&st!=='devolvido'&&st!=='cancelado')it('🔄','Devolvido','',function(){mkDev(id);});
+  if(hM&&!_recolhido(p)&&st!=='cancelado')it('🔄','Recolher','vd',function(){closeM('mdt-mo');confirmarRecolhimento(id);});
   it('📋','Duplicar','',function(){closeM('mdt-mo');duplicarPed(id);});
   if(c.id)it('👤','Cliente','',function(){closeM('mdt-mo');fichaCli(c.id);});
   var bts=[{txt:'Fechar',cls:'bs',fn:function(a){a.fechar();}}];if(st!=='cancelado'&&st!=='pago')bts.push({txt:'✕ Cancelar pedido',cls:'bd',fn:function(a){a.fechar();closeM('mdt-mo');cancelPed(id);}});
@@ -5972,7 +5991,7 @@ function renderInicio(){
   var h=hj(),mes=mesAt(),d=new Date(),mAnt=_ymd(new Date(d.getFullYear(),d.getMonth()-1,1)).slice(0,7);
   var ar=0,vc=0,vm=0,va=0,maq=0,hoje=[];
   DB.pedidos.forEach(function(p){var st=getStatus(p);if(st==='cancelado')return;var s=getSaldo(p);ar+=s;if(_vencido(p))vc+=s;var dm=String(p.data||'').slice(0,7);if(dm===mes)vm+=p.total||0;if(dm===mAnt)va+=p.total||0;
-    if((p.entrega||'')===h)hoje.push(p);
+    if((p.entrega||'')===h&&!_finalizado(p))hoje.push(p);
     if(st!=='devolvido'&&!p.retiradoEm&&(p.entregueEm||entStAtual(p)==='entregue'||entStAtual(p)==='saiu'))(p.itens||[]).forEach(function(i){if(i.tipo==='maquina')maq+=parseFloat(i.qty)||1;});});
   hoje.sort(function(a,b){return String(a.horaEntrega||'99').localeCompare(String(b.horaEntrega||'99'));});
   var varPct=va>0?Math.round((vm-va)/va*100):null,nome=String((_authUser&&_authUser.nome)||'').split(' ')[0],emp=(DB.config||{}).empresa||'';
@@ -7060,22 +7079,21 @@ function fichaCli(cid){
   lin('📍','Endereço',[c.end,c.bairro,c.cidade,c.cep?'CEP '+c.cep:''].filter(Boolean).join(' - '));
   if(!dd.children.length)dd.appendChild(_el('div','font-size:13px;color:#94A3B8;padding:6px 0;','Nenhum dado extra cadastrado. Toque em Editar para completar.'));
   d.appendChild(dd);
-  var ob=_el('div','');ob.className='fc-obs';ob.appendChild(_el('div','','📝 Observações')).className='fc-obs-t';
-  var ta=_el('textarea','');ta.value=c.obs||'';ta.placeholder='Anote aqui o que precisar lembrar deste cliente (ex.: entregar pelo portão lateral, prefere PIX...)';ob.appendChild(ta);
-  var obr=_el('div','display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;');var obst=_el('span','font-size:11.5px;color:#94A3B8;',c.obsEm?'Salvo em '+new Date(c.obsEm).toLocaleString('pt-BR').slice(0,16):'');obr.appendChild(obst);
-  var obb=_el('button','','💾 Salvar observação');obb.className='btn bp bsm';obb.disabled=true;obb.style.opacity='.5';obr.appendChild(obb);ob.appendChild(obr);
-  ta.oninput=function(){var mud=ta.value!==(c.obs||'');obb.disabled=!mud;obb.style.opacity=mud?'1':'.5';obst.textContent=mud?'Alteração não salva':(c.obsEm?'Salvo em '+new Date(c.obsEm).toLocaleString('pt-BR').slice(0,16):'');};
-  obb.onclick=function(){c.obs=String(ta.value||'').slice(0,3000);c.obsEm=new Date().toISOString();saveDB();ta.oninput();obst.textContent='✅ Salvo agora';toast('Observação salva!','ok');try{renderClis();}catch(e){}};
-  d.appendChild(ob);
+  d.appendChild(_obsCliBox(c.id));
   var k=_el('div','');k.className='fc-kpi';
   [['Pedidos',String(ativos.length),'#0F2044'],['Total comprado',R$(tot),'#15803D'],['Em aberto',R$(ab),ab>0?'#B91C1C':'#15803D']].forEach(function(x){var b=_el('div','');b.appendChild(_el('small','',x[0]));b.appendChild(_el('b','color:'+x[2]+';',x[1]));k.appendChild(b);});
   d.appendChild(k);
   d.appendChild(_el('div','',' Histórico de pedidos')).className='fc-ht';
   if(!peds.length)d.appendChild(_el('div','font-size:13px;color:#94A3B8;padding:4px 2px;','Nenhum pedido ainda.'));
-  peds.slice(0,40).forEach(function(p){var s=getSaldo(p),stt=getStatus(p),r=_el('div','');r.className='fc-pd';
-    r.appendChild(_el('span','','#'+p.num+' · '+dBr(p.entrega||p.data)+(stt==='cancelado'?' · cancelado':'')));
+  var _vis=peds.filter(_visivelFicha),_ocu=peds.length-_vis.length;
+  _vis.slice(0,60).forEach(function(p){var s=getSaldo(p),stt=getStatus(p),r=_el('div','');r.className='fc-pd';var fin=_finalizado(p);
+    var sp=_el('span','','#'+p.num+' · '+dBr(p.entrega||p.data)+(stt==='cancelado'?' · cancelado':(fin?' · ✅ finalizado':'')));
+    if(fin){sp.appendChild(_el('div','font-size:11px;color:#64748B;font-weight:600;',p.guardar?'📌 Guardado por tempo indeterminado':'Fica aqui até '+dBr(_fichaAte(p))));
+      var gb=_el('button','margin-top:3px;border:1px solid #CBD5E1;background:#fff;border-radius:8px;padding:3px 8px;font-size:11px;font-weight:800;cursor:pointer;',p.guardar?'Tirar 📌':'📌 Guardar');gb.onclick=function(ev){ev.stopPropagation();p.guardar=!p.guardar;saveDB();api.fechar();fichaCli(cid);toast(p.guardar?'📌 Guardado por tempo indeterminado.':'Volta a ficar 180 dias.','ok');};sp.appendChild(gb);}
+    r.appendChild(sp);
     r.appendChild(_el('strong','color:'+(stt==='cancelado'?'#94A3B8':(s>0?'#B91C1C':'#0F2044'))+';',R$(p.total)+(stt==='cancelado'?'':(s>0?' (falta '+R$(s)+')':' ✅ pago'))));
     r.onclick=function(){api.fechar();verPed(p.id);};d.appendChild(r);});
+  if(_ocu)d.appendChild(_el('div','font-size:12px;color:#94A3B8;padding:6px 2px;',_ocu+' pedido'+(_ocu>1?'s':'')+' finalizado'+(_ocu>1?'s':'')+' há mais de 180 dias não aparece'+(_ocu>1?'m':'')+' mais aqui (continua'+(_ocu>1?'m':'')+' contando nas vendas e relatórios).'));
   api=dlg('📇 Ficha do cliente',d,[{txt:'Fechar',cls:'bs',fn:function(a){a.fechar();}}]);
 }
 (function(){var _sc=salvaC;salvaC=function(){
@@ -7232,6 +7250,112 @@ function linkAcessoEnviar(r0){
     try{var bx=document.querySelector('#pg-master .mbtns');if(bx&&!bx.querySelector('.lk-btn')){var b=_el('button','','🔗 Link do sistema');b.className=bx.querySelector('.gs-hb')?'gs-hb lk-btn':'btn bs lk-btn';b.onclick=function(){linkAcessoEnviar(null);};var ref=bx.querySelector('.av-btn')||bx.querySelector('.pp-btn');if(ref)bx.insertBefore(b,ref);else bx.appendChild(b);}}catch(e){}
     return r;};
 })();
+/* ===== v5.15: recolhimento confirmado, observações em lista, PIX fixo, pedidos finalizados ===== */
+function _dtHm(s){var d=new Date(s);if(isNaN(d))return '';return d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}
+function _temMaq(p){return (p.itens||[]).some(function(i){return i.tipo==='maquina';});}
+function _recolhido(p){return p.status==='devolvido'||!!p.retiradoEm;}
+function _finalizado(p){
+  if(!p||p.status==='cancelado'||getSaldo(p)>0)return false;
+  if(_temMaq(p))return _recolhido(p);
+  var es=entStAtual(p);return !!p.entregueEm||es==='entregue'||es==='recolhido';
+}
+function _dataFinal(p){var ds=[p.retiradoEm,p.entregueEm].concat((p.pagamentos||[]).map(function(x){return x.data;})).filter(Boolean).map(function(x){return String(x).slice(0,10);}).sort();return ds[ds.length-1]||String(p.data||hj()).slice(0,10);}
+function _fichaAte(p){var d=new Date(_dataFinal(p)+'T12:00:00');d.setDate(d.getDate()+180);return _ymd(d);}
+function _visivelFicha(p){return !_finalizado(p)||!!p.guardar||_fichaAte(p)>=hj();}
+function pedGuardar(id,v){var p=DB.pedidos.find(function(x){return x.id===id;});if(!p)return;p.guardar=!!v;saveDB();toast(v?'📌 Pedido guardado por tempo indeterminado.':'Pedido volta a ficar 180 dias na ficha.','ok');_refrescaTudo(id);}
+function _refrescaTudo(id){
+  try{renderPeds();}catch(e){}try{renderInicio();}catch(e){}
+  try{var cal=document.getElementById('pg-calendario');if(cal&&cal.style.display!=='none')renderCalendario();}catch(e){}
+  try{var mo=document.getElementById('mdt-mo');if(id&&mo&&(mo.classList.contains('open')||mo.style.display==='flex'||mo.style.display==='block'))verPed(id);}catch(e){}
+}
+/* --- PIX fixo --- */
+function pixInfo(){var c=DB.config||{};return {chave:String(c.pix||'').trim(),nome:String(c.pixNome||c.empresa||'').trim(),banco:String(c.pixBanco||'').trim()};}
+function pixTexto(){var x=pixInfo();if(!x.chave)return '';return '\n\n💳 *Pagamento via PIX*\nChave: *'+x.chave+'*'+(x.nome?'\nFavorecido: '+x.nome:'')+(x.banco?'\nBanco: '+x.banco:'');}
+function copiarPix(){var x=pixInfo();if(!x.chave){toast('Cadastre a chave PIX em Configurações.','err');return;}
+  function ok(){toast('📋 Chave PIX copiada!','ok');}
+  try{navigator.clipboard.writeText(x.chave).then(ok,function(){prompt('Copie a chave PIX:',x.chave);});}catch(e){prompt('Copie a chave PIX:',x.chave);}}
+function _pixHtml(p,st){var x=pixInfo();if(!x.chave||st==='cancelado')return '';var E=escHtml;
+  return '<div style="border:2px solid #059669;background:#ECFDF5;border-radius:12px;padding:10px 12px;margin:10px 0;"><div style="font-size:11px;font-weight:800;color:#065F46;text-transform:uppercase;letter-spacing:.4px;">💳 Pague com PIX</div>'
+   +'<div style="font-size:15px;color:#0F2044;margin-top:3px;word-break:break-all;"><b>Chave:</b> '+E(x.chave)+'</div>'
+   +(x.nome||x.banco?'<div style="font-size:12.5px;color:#065F46;margin-top:2px;">'+(x.nome?'Favorecido: '+E(x.nome):'')+(x.nome&&x.banco?'<br>':'')+(x.banco?'Banco: '+E(x.banco):'')+'</div>':'')
+   +'<button type="button" onclick="copiarPix()" style="margin-top:8px;border:none;background:#059669;color:#fff;border-radius:9px;padding:8px 13px;font-weight:800;font-size:13px;cursor:pointer;">📋 Copiar chave PIX</button></div>';}
+/* --- recolhimento --- */
+function _recolhHtml(p,st){
+  if(!_temMaq(p)||st==='cancelado')return '';var E=escHtml,r=p.recolh;
+  if(_recolhido(p)){
+    var t='<div style="border:1.5px solid #BBF7D0;background:#F0FDF4;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:13px;color:#14532D;"><b>🔄 Equipamento recolhido</b>'
+      +(r?' em '+E(_dtHm(r.em))+(r.por?' · por '+E(r.por):''):(p.retiradoEm?' em '+dBr(p.retiradoEm):''));
+    if(r&&r.itens&&r.itens.length)t+='<div style="margin-top:5px;">'+r.itens.map(function(i){return (i.ok?'✅ ':'⚠️ ')+E(i.qty)+'× '+E(i.nome)+(i.ok?'':' <b style="color:#B91C1C;">(não voltou)</b>');}).join('<br>')+'</div>';
+    if(r&&r.obs)t+='<div style="margin-top:5px;"><b>Obs.:</b> '+E(r.obs)+'</div>';
+    return t+'</div>';
+  }
+  var es=entStAtual(p);if(!(p.entregueEm||es==='entregue'))return '';
+  var atr=p.devolucao&&p.devolucao<hj();
+  return '<button type="button" onclick="confirmarRecolhimento(\''+p.id+'\')" style="display:block;width:100%;margin:10px 0;border:none;border-radius:12px;padding:12px;font-weight:800;font-size:14.5px;cursor:pointer;background:'+(atr?'#DC2626':'#16A34A')+';color:#fff;">🔄 Confirmar recolhimento'+(atr?' (devolução era '+dBr(p.devolucao)+')':'')+'</button>';
+}
+function _finalHtml(p){
+  if(!_finalizado(p))return '';
+  if(p.guardar)return '<div style="border:1.5px solid #FDE68A;background:#FFFBEB;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:13px;color:#78350F;">📌 <b>Pedido finalizado e guardado</b> por tempo indeterminado na ficha do cliente. <a href="#" onclick="pedGuardar(\''+p.id+'\',false);return false;" style="color:#92400E;font-weight:800;">Tirar</a></div>';
+  return '<div style="border:1.5px solid #E2E8F0;background:#F8FAFC;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:13px;color:#334155;">✅ <b>Pedido finalizado.</b> Saiu do Início e da lista de pedidos. Fica na ficha do cliente até <b>'+dBr(_fichaAte(p))+'</b>.<br><button type="button" onclick="pedGuardar(\''+p.id+'\',true)" style="margin-top:7px;border:1px solid #CBD5E1;background:#fff;border-radius:9px;padding:7px 12px;font-weight:800;font-size:12.5px;cursor:pointer;">📌 Guardar por mais tempo</button></div>';
+}
+function confirmarRecolhimento(id){
+  var p=DB.pedidos.find(function(x){return x.id===id;});if(!p)return;
+  var maqs=(p.itens||[]).filter(function(i){return i.tipo==='maquina';});
+  if(!maqs.length){toast('Este pedido não tem equipamento para recolher.','err');return;}
+  var cli=DB.clientes.find(function(x){return x.id===p.clienteId;})||{};
+  var d=new Date(),loc=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  var c=document.createElement('div'),E=escHtml;
+  c.innerHTML='<div style="font-size:13px;color:#64748B;margin-bottom:8px;">Pedido nº '+E(String(p.num||''))+' · '+E(cli.nome||'')+'<br>Marque o que voltou:</div>'
+   +maqs.map(function(i,k){return '<label style="display:flex;gap:10px;align-items:center;border:1.5px solid #E2E8F0;border-radius:11px;padding:10px;margin-bottom:7px;font-size:14px;color:#0F2044;cursor:pointer;"><input type="checkbox" class="rc-ck" data-k="'+k+'" checked style="width:20px;height:20px;flex:none;">🔧 '+E(i.qty)+'× '+E(_nomeItem(i))+'</label>';}).join('')
+   +'<div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;margin:10px 0 4px;">Data e hora</div><input type="datetime-local" id="rc-dt" value="'+loc+'" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #CBD5E1;border-radius:10px;font-size:14px;">'
+   +'<div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;margin:10px 0 4px;">Observação (estado do equipamento)</div><textarea id="rc-obs" rows="2" placeholder="Ex.: torneira com vazamento, faltou a mangueira..." style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #CBD5E1;border-radius:10px;font-size:14px;"></textarea>';
+  dlg('🔄 Confirmar recolhimento',c,[{txt:'Cancelar',cls:'bs',fn:function(a){a.fechar();}},{txt:'✅ Confirmar recolhimento',cls:'bp',fn:function(a){
+    var q=DB.pedidos.find(function(x){return x.id===id;});if(!q){a.fechar();return;}
+    var dv=(c.querySelector('#rc-dt')||{}).value||loc,em=new Date(dv);if(isNaN(em))em=new Date();
+    var its=maqs.map(function(i,k){var ck=c.querySelector('.rc-ck[data-k="'+k+'"]');return {nome:_nomeItem(i),qty:i.qty,ok:!!(ck&&ck.checked)};});
+    q.recolh={em:em.toISOString(),por:(_authUser&&_authUser.nome)||'',itens:its,obs:String((c.querySelector('#rc-obs')||{}).value||'').trim().slice(0,1000)};
+    q.retiradoEm=dv.slice(0,10);if(!q.entregueEm)q.entregueEm=q.retiradoEm;
+    q.entregaSt='recolhido';q.entregaHist=(q.entregaHist||[]).concat([{st:'recolhido',em:new Date().toISOString()}]);
+    saveDB();try{webSyncPedido(q).catch(function(){});}catch(e){}
+    a.fechar();
+    var falt=its.filter(function(i){return !i.ok;}).length;
+    toast(falt?'⚠️ Recolhimento registrado — '+falt+' item(ns) não voltou(aram).':(_finalizado(q)?'✅ Recolhido! Pedido finalizado — agora fica na ficha do cliente.':'✅ Recolhimento confirmado.'+(getSaldo(q)>0?' Ainda falta receber '+R$(getSaldo(q))+'.':'')),falt?'err':'ok');
+    _refrescaTudo(id);
+  }}]);
+}
+mkDev=function(id){confirmarRecolhimento(id);};
+(function(){var _se=setEntregaSt;setEntregaSt=function(id,st,sil){if(st==='recolhido'){var p=DB.pedidos.find(function(x){return x.id===id;});if(p&&!_recolhido(p)){confirmarRecolhimento(id);return;}}return _se.apply(this,arguments);};})();
+/* --- pedidos finalizados saem da lista (aparecem só na busca) --- */
+(function(){var _f=_filtraPed;_filtraPed=function(p){if(_finalizado(p)){var b=((document.getElementById('pb')||{}).value||'').trim();return !!b;}return _f.apply(this,arguments);};
+  var _rp=renderPeds;renderPeds=function(){var r=_rp.apply(this,arguments);try{var el=document.getElementById('lped'),b=((document.getElementById('pb')||{}).value||'').trim();
+    if(el&&!b){var n=DB.pedidos.filter(_finalizado).length;if(n){var nt=document.createElement('div');nt.style.cssText='font-size:12.5px;color:#64748B;text-align:center;padding:12px 8px;';nt.textContent='✅ '+n+' pedido'+(n>1?'s':'')+' finalizado'+(n>1?'s':'')+' (recolhido'+(n>1?'s':'')+' e pago'+(n>1?'s':'')+') fica'+(n>1?'m':'')+' na ficha de cada cliente. Para achar, busque pelo nome ou nº.';el.appendChild(nt);}}}catch(e){}return r;};})();
+/* --- observações do cliente em lista --- */
+function cliObsLog(c){if(!Array.isArray(c.obsLog)){c.obsLog=[];if(String(c.obs||'').trim())c.obsLog.push({id:uid(),txt:String(c.obs).trim(),em:c.obsEm||c.criadoEm||new Date().toISOString(),por:''});}return c.obsLog;}
+function cliObsAdd(cid,txt){txt=String(txt||'').trim().slice(0,2000);if(!txt)return false;var c=(DB.clientes||[]).find(function(x){return x.id===cid;});if(!c)return false;
+  cliObsLog(c).push({id:uid(),txt:txt,em:new Date().toISOString(),por:(_authUser&&_authUser.nome)||''});c.obs=txt;c.obsEm=new Date().toISOString();saveDB();return true;}
+function cliObsDel(cid,oid){var c=(DB.clientes||[]).find(function(x){return x.id===cid;});if(!c)return;c.obsLog=cliObsLog(c).filter(function(o){return o.id!==oid;});var u=c.obsLog[c.obsLog.length-1];c.obs=u?u.txt:'';saveDB();}
+function _obsCliBox(cid){
+  var ob=_el('div','');ob.className='fc-obs';ob.appendChild(_el('div','','📝 Observações')).className='fc-obs-t';
+  var ta=_el('textarea','');ta.placeholder='Escreva uma nova observação (ex.: entregar pelo portão lateral, prefere PIX...)';ta.rows=2;ob.appendChild(ta);
+  var bt=_el('button','margin-top:6px;width:100%;','＋ Adicionar observação');bt.className='btn bp bsm';ob.appendChild(bt);
+  var ls=_el('div','margin-top:10px;');ob.appendChild(ls);
+  function desenha(){ls.innerHTML='';var c=(DB.clientes||[]).find(function(x){return x.id===cid;});if(!c)return;var l=cliObsLog(c).slice().reverse();
+    if(!l.length){ls.appendChild(_el('div','font-size:12.5px;color:#94A3B8;','Nenhuma observação ainda.'));return;}
+    l.forEach(function(o){var it=_el('div','border-left:3px solid #2563EB;background:#F8FAFC;border-radius:0 9px 9px 0;padding:7px 9px;margin-bottom:6px;font-size:13px;color:#0F2044;position:relative;padding-right:30px;');
+      it.appendChild(_el('div','font-size:11px;color:#64748B;margin-bottom:2px;',_dtHm(o.em)+(o.por?' · '+o.por:'')));
+      it.appendChild(_el('div','white-space:pre-wrap;word-break:break-word;',o.txt));
+      var x=_el('button','position:absolute;top:6px;right:6px;border:none;background:none;color:#94A3B8;font-size:15px;cursor:pointer;','✕');x.title='Apagar esta observação';
+      x.onclick=function(){if(!confirm('Apagar esta observação?'))return;cliObsDel(cid,o.id);desenha();toast('Observação apagada.','ok');};it.appendChild(x);ls.appendChild(it);});}
+  bt.onclick=function(){if(!String(ta.value||'').trim()){toast('Escreva a observação primeiro.','err');ta.focus();return;}if(cliObsAdd(cid,ta.value)){ta.value='';desenha();toast('✅ Observação salva!','ok');try{renderClis();}catch(e){}}else toast('Não consegui salvar. Tente de novo.','err');};
+  desenha();return ob;
+}
+(function(){var _ac=abrirCli;abrirCli=function(id){var r=_ac.apply(this,arguments);try{var t=document.getElementById('cobs');if(t){t.value='';t.placeholder=id?'Nova observação (vai para a lista na ficha do cliente, junto com as anteriores)':'Observação (fica salva na ficha do cliente)';var lb=t.parentNode&&t.parentNode.querySelector('label');if(lb)lb.textContent=id?'Nova observação':'Observações';}}catch(e){}return r;};
+  var _s=salvaC;salvaC=function(){var el=document.getElementById('cobs'),nm=(document.getElementById('cn')||{}).value||'';if(!el||!nm.trim())return _s.apply(this,arguments);
+    var nova=String(el.value||'').trim(),id=document.getElementById('cid').value,ant=id?((DB.clientes||[]).find(function(x){return x.id===id;})||{}):null;
+    el.value=ant?(ant.obs||''):'';var n0=(DB.clientes||[]).length;var r=_s.apply(this,arguments);
+    var x=id?(DB.clientes||[]).find(function(y){return y.id===id;}):((DB.clientes||[]).length>n0?DB.clientes[DB.clientes.length-1]:null);
+    if(x){if(ant&&Array.isArray(ant.obsLog))x.obsLog=ant.obsLog;if(nova)cliObsAdd(x.id,nova);}return r;};})();
+
 /* ---- PAINEL DO GESTOR ---- */
 function _soGestor(){return _authUser&&_authUser.isMaster===true;}
 var _mTab='resumo',_mRegs=[],_mCad=[],_mFin=[],_mCal=null,_vFil={dist:'',per:'mes',de:'',ate:'',tipo:'',q:''},_fFil={per:'mes'};
