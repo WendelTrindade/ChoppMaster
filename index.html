@@ -1224,7 +1224,7 @@ a.ap-dt-nm:hover{text-decoration:underline;color:#2563EB;}
     <div style="text-align:center;margin-top:12px;"><a href="#" onclick="esqueciSenha();return false;" style="font-size:12px;color:#93C5FD;text-decoration:underline;">Esqueci minha senha</a></div>
     <div class="login-err" id="login-err"></div>
     <div style="text-align:center;margin-top:8px;"><a href="#" onclick="testarConexao();return false;" style="font-size:12px;color:#93C5FD;text-decoration:underline;">Testar conexão</a></div>
-    <div class="login-version">ChoppMaster ERP v5.17 · 09/12</div>
+    <div class="login-version">ChoppMaster ERP v5.18 · 09/12</div>
   </div>
 </div>
 
@@ -5903,7 +5903,7 @@ var _rszT=null;window.addEventListener('resize',function(){clearTimeout(_rszT);_
 function pedDetalheHtml(p,painel){
   var c=DB.clientes.find(function(x){return x.id===p.clienteId;})||{},st=getStatus(p),sl=getSaldo(p),E=escHtml,id=p.id;if(_vencido(p))st='vencido';
   var hM=(p.itens||[]).some(function(i){return i.tipo==='maquina';}),pgT=(p.pagamentos||[]).reduce(function(s,x){return s+(x.valor||0);},0);
-  var passos=[['confirmado','✓','Confirmado'],['saiu','🚚','Saiu'],['entregue','📦','Entregue']];if(hM)passos.push(['recolhido','🔄','Recolhido']);
+  var passos=[['confirmado','✓','Confirmado'],['saiu','🚚','Saiu'],['entregue','📦','Entregue'],['recolhido','🔄','Recolhimento']];
   var ord=passos.map(function(x){return x[0];}),ia=Math.max(0,ord.indexOf(entStAtual(p)));
   var step='<div class="ap-step">'+passos.map(function(x,i){var cl=i<ia?'ok':(i===ia?'at':'');return (i?'<div class="ap-step-l'+(i<=ia?' ok':'')+'"></div>':'')+'<div class="ap-step-i '+cl+'" '+(st!=='cancelado'?'onclick="setEntregaSt(\''+id+'\',\''+x[0]+'\')"':'')+' title="Marcar: '+x[2]+'"><div class="b">'+(i<ia?'✓':x[1])+'</div><div class="t">'+x[2]+'</div></div>';}).join('')+'</div>';
   var gps=_gps.ped===id?'<div class="ap-gps">📡 GPS ligado · o cliente vê você no mapa <a href="#" onclick="gpsParar();verPed(\''+id+'\');return false;">Parar</a></div>':(entStAtual(p)==='saiu'?'<div class="ap-gps az"><a href="#" onclick="gpsIniciar(\''+id+'\');verPed(\''+id+'\');return false;">📡 Ligar o GPS deste aparelho para o cliente acompanhar</a></div>':'');
@@ -7291,7 +7291,7 @@ function _pixHtml(p,st){var x=pixInfo();if(!x.chave||st==='cancelado')return '';
    +'<button type="button" onclick="copiarPix()" style="margin-top:8px;border:none;background:#059669;color:#fff;border-radius:9px;padding:8px 13px;font-weight:800;font-size:13px;cursor:pointer;">📋 Copiar chave PIX</button></div>';}
 /* --- recolhimento --- */
 function _recolhHtml(p,st){
-  if(!_temMaq(p)||st==='cancelado')return '';var E=escHtml,r=p.recolh;
+  if(st==='cancelado'||(!_temMaq(p)&&!p.recolh))return '';var E=escHtml,r=p.recolh;
   if(_recolhido(p)){
     var t='<div style="border:1.5px solid #BBF7D0;background:#F0FDF4;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:13px;color:#14532D;"><b>🔄 Equipamento recolhido</b>'
       +(r?' em '+E(_dtHm(r.em))+(r.por?' · por '+E(r.por):''):(p.retiradoEm?' em '+dBr(p.retiradoEm):''));
@@ -7311,7 +7311,8 @@ function _finalHtml(p){
 function confirmarRecolhimento(id){
   var p=DB.pedidos.find(function(x){return x.id===id;});if(!p)return;
   var maqs=(p.itens||[]).filter(function(i){return i.tipo==='maquina';});
-  if(!maqs.length){toast('Este pedido não tem equipamento para recolher.','err');return;}
+  if(!maqs.length)maqs=(p.itens||[]).slice();
+  if(!maqs.length){toast('Este pedido não tem itens para recolher.','err');return;}
   var cli=DB.clientes.find(function(x){return x.id===p.clienteId;})||{};
   var d=new Date(),loc=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
   var c=document.createElement('div'),E=escHtml;
