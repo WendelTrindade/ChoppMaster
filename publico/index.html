@@ -1245,7 +1245,7 @@ a.ap-dt-nm:hover{text-decoration:underline;color:#2563EB;}
     <div style="text-align:center;margin-top:12px;"><a href="#" onclick="esqueciSenha();return false;" style="font-size:12px;color:#93C5FD;text-decoration:underline;">Esqueci minha senha</a></div>
     <div class="login-err" id="login-err"></div>
     <div style="text-align:center;margin-top:8px;"><a href="#" onclick="testarConexao();return false;" style="font-size:12px;color:#93C5FD;text-decoration:underline;">Testar conexão</a></div>
-    <div class="login-version">ChoppMaster ERP v5.23 · 16/12</div>
+    <div class="login-version">ChoppMaster ERP v5.24 · 17/12</div>
   </div>
 </div>
 
@@ -8005,6 +8005,37 @@ function relCsv(){var R=window._relUlt||relDados();var q=function(s){return '"'+
   rp.style.display='';if(nv)nv.classList.add('on');var t=document.getElementById('ptitle');if(t)t.textContent='Relatórios';var a=document.getElementById('tacts');if(a)a.innerHTML='';
   try{var ms=document.getElementById('mais-sheet');if(ms)ms.remove();}catch(e){}try{window.scrollTo(0,0);}catch(e){}renderRelatorios();};})();
 (function(){var _ap=aplicarPermissoes;aplicarPermissoes=function(){var r=_ap.apply(this,arguments);try{var nv=document.getElementById('nv-relatorios');if(nv)nv.style.display=(_authUser&&!temAcesso('relatorios'))?'none':'';}catch(e){}return r;};})();
+
+/* ===== v5.24: conferir o pedido antes de salvar ===== */
+var _pvOk=false;
+function _pedDoForm(){var g=function(i){return (document.getElementById(i)||{}).value||'';};
+  var sub=_itens.reduce(function(s,it){return s+(it.qty||1)*(it.preco||0);},0),desc=getRaw('ped-desc')||0,taxa=getRaw('ped-taxa')||0,base=Math.max(0,sub-desc+taxa),pc=parcDoModal(base),tot=Math.round((base+pc.juros)*100)/100;
+  return {clienteId:g('ped-cli'),data:g('ped-dt')||hj(),entrega:g('ped-ent'),devolucao:g('ped-dev'),local:g('ped-loc'),horaEntrega:g('ped-hora'),pgto:g('ped-pgto'),vencSaldo:g('ped-venc'),obs:g('ped-obs'),
+    itens:JSON.parse(JSON.stringify(_itens)),subtotal:sub,desconto:desc,taxa:taxa,taxaDesc:taxa>0?(String(g('ped-taxa-desc')).trim()||'Taxa de entrega'):'',juros:pc.juros,parcelas:pc.n,total:tot,modelo:g('ped-modelo'),sinal:getRaw('ped-sig')||0};}
+function _pgtoNome(v){if(!v)return 'A combinar';try{var x=(typeof FORMAS_PGTO!=='undefined'?FORMAS_PGTO:[]).find(function(y){return y[0]===v;});if(x)return x[1];}catch(e){}var s=String(v).replace(/_/g,' ');return s.charAt(0).toUpperCase()+s.slice(1);}
+function conferirPedido(imp){
+  var cId=(document.getElementById('ped-cli')||{}).value;if(!cId||cId==='_novo'){toast('Selecione um cliente','err');return;}if(!_itens.length){toast('Adicione ao menos um item','err');return;}
+  var t=_pedDoForm(),E=escHtml,c=(DB.clientes||[]).find(function(x){return x.id===t.clienteId;})||{},ed=(typeof _editId!=='undefined')&&_editId,ant=ed?DB.pedidos.find(function(x){return x.id===_editId;}):null;
+  var jaPago=ant?(ant.pagamentos||[]).reduce(function(s,x){return s+(+x.valor||0);},0):0,entrada=ant?jaPago:t.sinal,saldo=Math.max(0,t.total-entrada);
+  var av=[];if(!t.entrega)av.push('Sem data de entrega.');if(!t.local)av.push('Sem local de entrega.');if(t.desconto>0&&t.subtotal>0&&t.desconto/t.subtotal>0.3)av.push('Desconto alto: '+Math.round(t.desconto/t.subtotal*100)+'% do valor dos itens.');
+  if(entrada>t.total+0.009)av.push('A entrada ('+R$(entrada)+') é maior que o total.');if(t.itens.some(function(i){return !(+i.preco>0);}))av.push('Tem item com preço R$ 0,00.');if(t.itens.some(function(i){return !i.refId&&!i.nome;}))av.push('Tem item sem produto escolhido.');
+  var ln=function(a,b,st){return '<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #F1F5F9;font-size:14px;'+(st||'')+'"><span>'+a+'</span><b style="text-align:right;">'+b+'</b></div>';};
+  var h='<div style="font-size:13.5px;color:#0F2044;">'
+   +(av.length?'<div style="background:#FFFBEB;border:1.5px solid #FDE68A;border-radius:11px;padding:9px 11px;margin-bottom:10px;color:#78350F;font-size:13px;line-height:1.5;"><b>⚠️ Confira:</b><br>'+av.map(E).join('<br>')+'</div>':'')
+   +'<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:10px 12px;margin-bottom:10px;"><div style="font-size:16px;font-weight:900;">'+E(c.nome||'—')+'</div><div style="font-size:12.5px;color:#64748B;line-height:1.5;margin-top:2px;">'
+   +(t.entrega?'🚚 Entrega '+dBr(t.entrega)+(t.horaEntrega?' às '+E(t.horaEntrega):''):'🚚 Entrega a combinar')+(t.devolucao?' · ↩ Devolução '+dBr(t.devolucao):'')+(t.local?'<br>📍 '+E(t.local):'')+'</div></div>'
+   +'<div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;margin:4px 0 4px;">Itens</div>'
+   +t.itens.map(function(i){var q=+i.qty||1,p=+i.preco||0;return '<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #F1F5F9;"><span>'+(i.tipo==='maquina'?'🔧 ':'📦 ')+q+'× '+E(_nomeItem(i))+(i.kit?' <span style="font-size:10.5px;background:#FEF3C7;color:#92400E;border-radius:99px;padding:1px 6px;font-weight:800;">'+E(i.kit)+'</span>':'')+'<br><span style="color:#64748B;font-size:12px;">'+R$(p)+' cada</span></span><b>'+R$(q*p)+'</b></div>';}).join('')
+   +'<div style="margin-top:8px;">'+ln('Subtotal',R$(t.subtotal))+(t.desconto?ln('🏷 Desconto','− '+R$(t.desconto),'color:#B91C1C;'):'')+(t.taxa?ln('🚚 '+E(t.taxaDesc),'+ '+R$(t.taxa),'color:#1E40AF;'):'')+(t.juros?ln('Juros do parcelamento','+ '+R$(t.juros)):'')
+   +ln('<b style="font-size:15px;">TOTAL</b>','<span style="font-size:17px;">'+R$(t.total)+'</span>')
+   +ln(ant?'✅ Já recebido':'✅ Entrada / sinal',R$(entrada),'color:#15803D;')+ln('Saldo a pagar',R$(saldo),saldo>0?'color:#B91C1C;':'color:#15803D;')
+   +ln('💳 Forma de pagamento',E(_pgtoNome(t.pgto))+(t.parcelas>1?' · '+t.parcelas+'x':''))+(t.vencSaldo&&saldo>0?ln('📅 Vencimento do saldo',dBr(t.vencSaldo)):'')+ln('📄 Modelo do PDF',t.modelo==='simples'?'Simples':'Com termos')+'</div>'
+   +(t.obs?'<div style="margin-top:8px;background:#F8FAFC;border-radius:10px;padding:8px 10px;font-size:13px;"><b>Obs.:</b> '+E(t.obs)+'</div>':'');
+  if(ant&&typeof _pedDiff==='function'){var m=_pedDiff(ant,Object.assign({},ant,t));if(m.length)h+='<div style="margin-top:10px;border:1.5px solid #BFDBFE;background:#EFF6FF;border-radius:11px;padding:8px 11px;font-size:12.5px;"><b style="color:#1E3A8A;">✏️ O que vai mudar:</b>'+m.map(function(x){return '<div style="padding:3px 0;"><b>'+E(x.c)+':</b> <span style="color:#B91C1C;text-decoration:line-through;">'+E(x.de)+'</span> → <span style="color:#15803D;font-weight:700;">'+E(x.para)+'</span></div>';}).join('')+'</div>';}
+  h+='</div>';var cx=_el('div','');cx.innerHTML=h;
+  dlg('👀 Conferir pedido'+(ant?' nº '+ant.num:''),cx,[{txt:'✏️ Voltar e editar',cls:'bs',fn:function(a){a.fechar();}},{txt:'✅ Salvar pedido',cls:'bp',fn:function(a){a.fechar();_pvOk=true;try{salvarPed(imp);}finally{_pvOk=false;}}}]);
+}
+(function(){var _s=salvarPed;salvarPed=function(imp){if(!_pvOk){conferirPedido(imp);return;}return _s.apply(this,arguments);};})();
 
 /* ---- PAINEL DO GESTOR ---- */
 function _soGestor(){return _authUser&&_authUser.isMaster===true;}
